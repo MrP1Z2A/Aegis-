@@ -43,12 +43,13 @@ class GoogleAuth extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      final values = await _storage.readAll();
-      if (values['client_id'] case final id?) {
+      // One by one: the Mac keychain cannot return several values at once.
+      final id = await _storage.read(key: 'client_id');
+      if (id != null) {
+        _clientSecret = await _storage.read(key: 'client_secret') ?? '';
         _clientId = id;
-        _clientSecret = values['client_secret'] ?? '';
       }
-      _refreshToken = values['refresh_token'];
+      _refreshToken = await _storage.read(key: 'refresh_token');
     } catch (e) {
       // Unreadable storage (e.g. restored from a backup): start signed out.
       debugPrint('Could not read saved sign-in: $e');

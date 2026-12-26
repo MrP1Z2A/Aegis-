@@ -64,6 +64,7 @@ jobs:
           screencapture -x screen.png || true
           cat app.log
           kill "$pid"
+          ! grep "Could not read" app.log
       # A plain upload would lose the links inside the app.
       - run: ditto -c -k --keepParent build/macos/Build/Products/Release/Aegis.app Aegis-mac.zip
       - uses: actions/upload-artifact@v4
