@@ -1,0 +1,108 @@
+import 'package:path/path.dart' as p;
+
+const folderMime = 'application/vnd.google-apps.folder';
+const shortcutMime = 'application/vnd.google-apps.shortcut';
+
+const _videoExtensions = {
+  '.mp4', '.mkv', '.avi', '.mov', '.webm', '.m4v', '.wmv', '.flv', '.ts', //
+  '.m2ts', '.mpg', '.mpeg', '.3gp', '.ogv',
+};
+
+/// A file or folder in Google Drive.
+class DriveItem {
+  const DriveItem({
+    required this.id,
+    required this.name,
+    required this.mimeType,
+    this.size,
+    this.resourceKey,
+    this.thumbnail,
+    this.viaAccount = true,
+  });
+
+  final String id;
+  final String name;
+  final String mimeType;
+  final int? size;
+
+  /// Extra key that some older "anyone with the link" files need.
+  final String? resourceKey;
+  final String? thumbnail;
+
+  /// True when the file is read with the signed-in account, false when it is
+  /// a public link that needs no account.
+  final bool viaAccount;
+
+  bool get isFolder => mimeType == folderMime;
+
+  bool get isVideo =>
+      mimeType.startsWith('video/') ||
+      _videoExtensions.contains(p.extension(name).toLowerCase());
+
+  /// Builds an item from a Drive API v3 `files` resource. Shortcuts resolve to
+  /// the thing they point at.
+  factory DriveItem.fromApi(Map<String, dynamic> json) {
+    final target = json['shortcutDetails'] as Map<String, dynamic>?;
+    return DriveItem(
+      id: (target?['targetId'] ?? json['id']) as String,
+      name: json['name'] as String? ?? 'Untitled',
+      mimeType: (target?['targetMimeType'] ?? json['mimeType'] ?? '') as String,
+      size: int.tryParse('${json['size']}'),
+      resourceKey:
+          (target?['targetResourceKey'] ?? json['resourceKey']) as String?,
+      thumbnail: json['thumbnailLink'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'mimeType': mimeType,
+    'size': size,
+    'resourceKey': resourceKey,
+    'viaAccount': viaAccount,
+  };
+
+  factory DriveItem.fromJson(Map<String, dynamic> json) => DriveItem(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    mimeType: json['mimeType'] as String,
+    size: json['size'] as int?,
+    resourceKey: json['resourceKey'] as String?,
+    viaAccount: json['viaAccount'] as bool? ?? true,
+  );
+}
+
+String formatBytes(int? bytes) {
+  if (bytes == null) return '';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return '${value.toStringAsFixed(unit < 2 ? 0 : 1)} ${units[unit]}';
+}
+
+/// Turns a Drive file name into one that is safe on Windows and Android.
+String safeFileName(String name) {
+  var safe = name
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .replaceAll(RegExp(r'[. ]+$'), '')
+      .trimLeft();
+  final stem = safe.split('.').first.trim().toUpperCase();
+  if (RegExp(r'^(CON|PRN|AUX|NUL|COM\d|LPT\d)$').hasMatch(stem)) {
+    safe = '_$safe';
+  }
+  if (safe.isEmpty) safe = 'video';
+  // Android limits names to 255 bytes, and one character can take 4 of them.
+  final ext = p.extension(safe);
+  final base = p.basenameWithoutExtension(safe);
+  if (base.runes.length > 55) {
+    safe =
+        '${String.fromCharCodes(base.runes.take(55)).trim()}'
+        '${ext.length <= 8 ? ext : ''}';
+  }
+  return safe;
+}
