@@ -122,16 +122,16 @@ void main() {
       ])
       ..setDone('a1', true)
       ..addNote('a1', 'from phone');
-    final mac = open('mac')
+    final pc = open('pc')
       ..setDone('a2', true)
-      ..addNote('a2', 'from mac')
+      ..addNote('a2', 'from pc')
       ..restore(phone.backup());
-    expect(mac.courses, hasLength(1));
-    expect(mac.isDone('a1') && mac.isDone('a2'), isTrue);
-    expect(mac.notes, hasLength(2));
-    final before = mac.backup();
-    expect(() => mac.restore('{"version":1}'), throwsFormatException);
-    expect(() => mac.restore('hello'), throwsFormatException);
-    expect(mac.backup(), before);
+    expect(pc.courses, hasLength(1));
+    expect(pc.isDone('a1') && pc.isDone('a2'), isTrue);
+    expect(pc.notes, hasLength(2));
+    final before = pc.backup();
+    expect(() => pc.restore('{"version":1}'), throwsFormatException);
+    expect(() => pc.restore('hello'), throwsFormatException);
+    expect(pc.backup(), before);
   });
 }

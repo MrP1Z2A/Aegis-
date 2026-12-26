@@ -44,38 +44,44 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
-  mac:
-    # Builds for Intel and Apple silicon alike; these machines are easier to get.
-    runs-on: macos-15-intel
+  windows:
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - run: flutter build macos --release
-      - name: Check that the app is complete and starts
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Add the Visual C++ files that some PCs lack
         run: |
-          app=build/macos/Build/Products/Release/Aegis.app
-          codesign --verify --deep --strict "$app"
-          lipo -archs "$app/Contents/MacOS/Aegis"
-          "$app/Contents/MacOS/Aegis" > app.log 2>&1 &
-          pid=$!
-          sleep 15
-          screencapture -x screen.png || true
-          cat app.log
-          kill "$pid"
-          ! grep "Could not read" app.log
-      # A plain upload would lose the links inside the app.
-      - run: ditto -c -k --keepParent build/macos/Build/Products/Release/Aegis.app Aegis-mac.zip
+          foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$f" build\windows\x64\runner\Release
+          }
+      - name: Check that the app starts
+        run: |
+          $app = Start-Process build\windows\x64\runner\Release\aegis.exe -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+          $image.Save("$pwd\screen.png")
+          $app.Refresh()
+          if ($app.HasExited) { throw "Aegis closed with code $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'Aegis') { throw 'Aegis shows no window' }
+          Stop-Process $app
       - uses: actions/upload-artifact@v4
         with:
-          name: aegis-mac
-          path: Aegis-mac.zip
+          name: aegis-windows
+          path: build/windows/x64/runner/Release
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: mac-screenshot
+          name: windows-screenshot
           path: screen.png
           if-no-files-found: ignore
 

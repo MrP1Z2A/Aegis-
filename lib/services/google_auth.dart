@@ -24,10 +24,7 @@ class GoogleAuth extends ChangeNotifier {
   static const _builtInSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
   static final _tokenUrl = Uri.https('oauth2.googleapis.com', '/token');
 
-  final _storage = const FlutterSecureStorage(
-    // The other keychain needs a paid Apple developer signature.
-    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-  );
+  final _storage = const FlutterSecureStorage();
 
   String _clientId = _builtInId;
   String _clientSecret = _builtInSecret;
@@ -43,7 +40,6 @@ class GoogleAuth extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      // One by one: the Mac keychain cannot return several values at once.
       final id = await _storage.read(key: 'client_id');
       if (id != null) {
         _clientSecret = await _storage.read(key: 'client_secret') ?? '';

@@ -19,12 +19,13 @@ Future<void> main() async {
   final api = DriveApi(auth);
   final support = await getApplicationSupportDirectory();
   await support.create(recursive: true);
-  // The app's own storage, which needs no permission on either system.
-  final base = Platform.isAndroid
-      ? await getExternalStorageDirectory() ?? support
-      : support;
+  // `Downloads\Aegis` on Windows; the app's own storage on Android, which needs
+  // no permission.
+  final videoDir = Platform.isAndroid
+      ? p.join((await getExternalStorageDirectory() ?? support).path, 'videos')
+      : p.join((await getDownloadsDirectory() ?? support).path, 'Aegis');
   final library = Library(
-    videoDir: Directory(p.join(base.path, 'videos')),
+    videoDir: Directory(videoDir),
     index: File(p.join(support.path, 'library.json')),
     source: api.source,
   );

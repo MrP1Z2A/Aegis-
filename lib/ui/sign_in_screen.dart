@@ -135,7 +135,7 @@ class _SignInScreenState extends State<SignInScreen> {
     const Text(
       'Folders shared with "Anyone with the link" work without this. For '
       'private ones, Google asks every app for its own client ID. Create a '
-      'free one of type "Desktop app" once, and use it on your Mac and your '
+      'free one of type "Desktop app" once, and use it on your PC and your '
       'Android device. The README has the steps.',
     ),
     Align(

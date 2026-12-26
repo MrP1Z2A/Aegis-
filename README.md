@@ -1,6 +1,6 @@
 # Aegis
 
-Turns a course folder in Google Drive into a study app for Android and Mac.
+Turns a course folder in Google Drive into a study app for Android and Windows.
 
 - **In order.** Paste the folder link once. Aegis reads every subfolder and
   sorts the lessons the way a person would (2 before 10, introductions first).
@@ -23,10 +23,9 @@ Open the newest run under **Actions** and download the file under *Artifacts*.
 
 **Android** (`aegis-android`): unzip it and open `app-release.apk`.
 
-**Mac** (`aegis-mac`): unzip until you see **Aegis**, and move it to
-Applications. The app is not signed with a paid Apple account, so macOS blocks
-it the first time. Open it once, then go to **System Settings → Privacy &
-Security** and press **Open Anyway**.
+**Windows** (`aegis-windows`): choose *Extract all*, keep the files together and
+open `aegis.exe`. The app is not signed with a paid certificate, so Windows may
+show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
 ## Add your course
 
@@ -49,7 +48,7 @@ Google requires each app to have its own client ID. It is free.
 4. Under **Audience**, press **Publish app**. If you leave it in testing, you
    must add yourself as a test user, and Google signs you out every 7 days.
 5. Under **Clients**, create a client of type **Desktop app** and download its
-   JSON file. Use this same client on your Mac and on Android.
+   JSON file. Use this same client on your PC and on Android.
 6. In Aegis, open the menu on **Learn**, choose **Google account**, paste the whole content of the JSON file
    into the first field, save, and sign in.
 
@@ -66,13 +65,14 @@ Progress, notes and questions stay on the device. **Copy backup** in the menu on
 device. Uninstalling the app deletes them together with the downloads, so make a
 backup first.
 
-On Android, keep Aegis open while it downloads.
+Downloads are in `Downloads\Aegis` on Windows, and in the app's own storage on
+Android. On Android, keep Aegis open while it downloads.
 
 ## Build
 
 ```
 flutter build apk --release
-flutter build macos --release
+flutter build windows --release
 ```
 
 GitHub Actions builds both on every push.
