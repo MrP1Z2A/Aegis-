@@ -228,7 +228,12 @@ class _UpNext extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(next.course.title),
+                    Text(
+                      [
+                        next.course.title,
+                        ?next.course.sectionOf(next.lesson.id)?.title,
+                      ].where((t) => t.isNotEmpty).join(' › '),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       cleanName(next.lesson.name),
@@ -243,7 +248,7 @@ class _UpNext extends StatelessWidget {
                         lessonRoute(services, next.course, next.lesson),
                       ),
                       icon: Icon(
-                        next.lesson.isVideo
+                        next.lesson.isMedia
                             ? Icons.play_arrow
                             : Icons.menu_book,
                       ),

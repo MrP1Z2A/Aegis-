@@ -110,6 +110,7 @@ class LessonOutline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = services.store;
+    final hasMedia = course.lessons.any((l) => l.isMedia);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -118,6 +119,24 @@ class LessonOutline extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
               child: Text(section.title, style: theme.textTheme.titleSmall),
+            ),
+          if (hasMedia &&
+              RegExp(r'\d').hasMatch(section.title) &&
+              section.lessons.isNotEmpty &&
+              !section.lessons.any((l) => l.isMedia))
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text('The shared folder shows no video for this lesson.'),
+            ),
+          if (section.missing.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                'Google Drive does not show '
+                '${section.missing.length == 1 ? 'part' : 'parts'} '
+                '${section.missing.join(', ')} of this lesson.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
             ),
           for (final lesson in section.lessons)
             ListTile(
@@ -140,7 +159,11 @@ class LessonOutline extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     [
-                      lesson.isVideo ? 'Video' : 'Reading',
+                      lesson.isVideo
+                          ? 'Video'
+                          : lesson.isAudio
+                          ? 'Audio'
+                          : 'Reading',
                       if (lesson.size != null) formatBytes(lesson.size),
                     ].join(' · '),
                   ),

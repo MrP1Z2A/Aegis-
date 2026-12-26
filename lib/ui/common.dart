@@ -61,6 +61,10 @@ class EmptyState extends StatelessWidget {
 
 IconData iconOf(DriveItem item) => item.isVideo
     ? Icons.play_circle_outline
+    : item.isAudio
+    ? Icons.headphones_outlined
+    : item.isFolder
+    ? Icons.folder_outlined
     : item.isPdf
     ? Icons.picture_as_pdf_outlined
     : item.isImage

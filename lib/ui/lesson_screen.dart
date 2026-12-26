@@ -122,7 +122,7 @@ class _LessonScreenState extends State<LessonScreen> {
       final course = _course;
       if (course == null) return const Scaffold();
       final item = widget.item;
-      final view = item.isVideo
+      final view = item.isMedia
           ? VideoView(
               key: _viewKey,
               services: _services,
@@ -136,7 +136,7 @@ class _LessonScreenState extends State<LessonScreen> {
         appBar: AppBar(
           title: Text(cleanName(item.name)),
           actions: [
-            if (item.isVideo)
+            if (item.isMedia)
               IconButton(
                 tooltip: 'Speed, subtitles and audio',
                 icon: const Icon(Icons.tune),
@@ -167,7 +167,7 @@ class _LessonScreenState extends State<LessonScreen> {
                 );
               }
               // Leave room for the panel on short windows.
-              final height = item.isVideo
+              final height = item.isMedia
                   ? (box.maxWidth * 9 / 16).clamp(0.0, box.maxHeight * 0.55)
                   : box.maxHeight * 0.6;
               return Column(
@@ -179,7 +179,9 @@ class _LessonScreenState extends State<LessonScreen> {
             },
           ),
         ),
-        bottomNavigationBar: item.isLesson ? _bar(context) : null,
+        bottomNavigationBar: course.lessons.any((l) => l.id == item.id)
+            ? _bar(context)
+            : null,
       );
     },
   );
@@ -472,8 +474,8 @@ class _NotesState extends State<_Notes> with AutomaticKeepAliveClientMixin {
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
             labelText: 'Write a note',
-            helperText: widget.item.isVideo
-                ? 'Notes remember the moment in the video.'
+            helperText: widget.item.isMedia
+                ? 'Notes remember the moment you write them.'
                 : null,
             suffixIcon: IconButton(
               tooltip: 'Save note',

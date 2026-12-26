@@ -8,6 +8,10 @@ const _videoExtensions = {
   '.m2ts', '.mpg', '.mpeg', '.3gp', '.ogv',
 };
 
+const _audioExtensions = {
+  '.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus', '.wma', //
+};
+
 const _imageExtensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'};
 
 /// A file or folder in Google Drive.
@@ -35,21 +39,24 @@ class DriveItem {
 
   bool get isFolder => mimeType == folderMime;
 
-  bool get isVideo =>
-      mimeType.startsWith('video/') ||
-      _videoExtensions.contains(p.extension(name).toLowerCase());
+  /// What Drive says about the type wins; the name only helps when Drive does
+  /// not know. A script called "study.ts" is not a video.
+  bool _is(String type, Set<String> extensions) =>
+      mimeType.startsWith(type) ||
+      (const {'', 'application/octet-stream'}.contains(mimeType) &&
+          extensions.contains(p.extension(name).toLowerCase()));
 
-  bool get isPdf =>
-      mimeType == 'application/pdf' ||
-      p.extension(name).toLowerCase() == '.pdf';
+  bool get isVideo => _is('video/', _videoExtensions);
+  bool get isAudio => _is('audio/', _audioExtensions);
 
-  bool get isImage =>
-      mimeType.startsWith('image/') ||
-      _imageExtensions.contains(p.extension(name).toLowerCase());
+  /// Something that plays.
+  bool get isMedia => isVideo || isAudio;
+  bool get isPdf => _is('application/pdf', const {'.pdf'});
+  bool get isImage => _is('image/', _imageExtensions);
 
   /// Something to study, which counts towards progress. Everything else is
   /// extra material.
-  bool get isLesson => isVideo || isPdf;
+  bool get isLesson => isMedia || isPdf;
 
   /// The page of this file on the Google Drive site.
   Uri get webUrl => Uri.https('drive.google.com', '/open', {

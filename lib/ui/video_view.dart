@@ -75,7 +75,7 @@ class _VideoViewState extends State<VideoView> {
         // Many reported errors are harmless; only one that leaves nothing
         // playing matters.
         if (_player.state.duration == Duration.zero && mounted) {
-          setState(() => _error = 'This video could not be opened.\n$message');
+          setState(() => _error = 'This lesson could not be opened.\n$message');
         }
       }),
     ]);
@@ -240,7 +240,14 @@ class _VideoViewState extends State<VideoView> {
   Widget build(BuildContext context) => ColoredBox(
     color: Colors.black,
     child: _error == null
-        ? Video(controller: _video)
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              if (widget.item.isAudio)
+                const Icon(Icons.headphones, size: 72, color: Colors.white54),
+              Video(controller: _video, fill: Colors.transparent),
+            ],
+          )
         : Center(
             child: Padding(
               padding: const EdgeInsets.all(24),

@@ -13,7 +13,12 @@ Turns a course folder in Google Drive into a study app for Android and Windows.
   35 and 90 days, and starts again when you forgot it.
 - **Offline.** Download one lesson or a whole course. Downloads continue where
   they stopped.
-- Videos, PDFs and pictures open in the app. Other files open in Google Drive.
+- Handouts sit next to the videos of their lesson, also when the course keeps
+  them in separate folders. Archives and exported chats stay out of the way.
+- Videos, audio, PDFs and pictures open in the app. Other files open in Google
+  Drive.
+- Files that Google does not show to others are missing. Aegis tells you when
+  the numbering of a lesson has gaps.
 
 The app contains no course material. It reads your folder from Google Drive.
 

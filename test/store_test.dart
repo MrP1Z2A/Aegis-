@@ -18,14 +18,23 @@ Course course(String id, List<String> lessons) => Course(
 void main() {
   late Directory dir;
   var now = DateTime(2026, 3, 1, 9);
-  StudyStore open([String name = 'study.json']) =>
-      StudyStore(File('${dir.path}/$name'), now: () => now);
+  final stores = <StudyStore>[];
+  StudyStore open([String name = 'study.json']) {
+    final store = StudyStore(File('${dir.path}/$name'), now: () => now);
+    stores.add(store);
+    return store;
+  }
 
   setUp(() async {
     now = DateTime(2026, 3, 1, 9);
     dir = await Directory.systemTemp.createTemp('aegis_store');
   });
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() async {
+    // Windows does not delete a file that is still being written.
+    await Future.wait(stores.map((s) => s.flush()));
+    stores.clear();
+    await dir.delete(recursive: true);
+  });
 
   test('up next follows the order, starting with the open course', () {
     final a = course('a', ['a1', 'a2']), b = course('b', ['b1']);
