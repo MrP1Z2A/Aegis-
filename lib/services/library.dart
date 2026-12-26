@@ -36,7 +36,7 @@ class Download {
   }
 }
 
-/// The videos kept on this device, plus where you stopped watching each one.
+/// The course files kept on this device, plus where you stopped watching each one.
 ///
 /// Unfinished downloads live in a `.part` file and continue from where they
 /// stopped, also after the app was closed.
@@ -133,6 +133,26 @@ class Library extends ChangeNotifier {
     d.status = DownloadStatus.queued;
     d.error = null;
     _pump();
+  }
+
+  void resumeAll() {
+    for (final d in _downloads) {
+      if (d.isActive || d.status == DownloadStatus.done) continue;
+      d.status = DownloadStatus.queued;
+      d.error = null;
+    }
+    _pump();
+  }
+
+  Future<void> pauseAll() async {
+    final active = _downloads.where((d) => d.isActive).toList();
+    // Mark all of them first, so that pausing one does not start the next.
+    for (final d in active) {
+      d.status = DownloadStatus.paused;
+      d._client?.close();
+    }
+    _changed();
+    await Future.wait([for (final d in active) ?d._run]);
   }
 
   Future<void> pause(Download d) async {

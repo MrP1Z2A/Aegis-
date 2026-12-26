@@ -44,7 +44,7 @@ void main() {
     expect(safeFileName('a/b\\c:d?.mp4'), 'a_b_c_d_.mp4');
     expect(safeFileName('../../x.mp4'), '.._.._x.mp4');
     expect(safeFileName('con.mp4'), '_con.mp4');
-    expect(safeFileName('...'), 'video');
+    expect(safeFileName('...'), 'file');
     expect(safeFileName('${'စ' * 300}.mkv'), '${'စ' * 55}.mkv');
   });
 

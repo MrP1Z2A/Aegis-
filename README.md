@@ -1,18 +1,42 @@
 # Aegis
 
-Watch and download your Google Drive videos on Windows and Android, without
-opening the Google Drive site.
+Turns a course folder in Google Drive into a study app for Android and Mac.
 
-- Paste a Google Drive link and choose **Watch now** or **Download**
-- Sign in to browse and search My Drive and files shared with you
-- Downloads can be paused and continue where they stopped, also after a restart
-- Playback continues where you stopped; subtitles, audio track and speed
-  can be changed
+- **In order.** Paste the folder link once. Aegis reads every subfolder and
+  sorts the lessons the way a person would (2 before 10, introductions first).
+  Hold a course to move it.
+- **One next step.** *Learn* always shows the next lesson, your daily goal and
+  the day you will be finished.
+- **Notes with a time.** Write next to the video; tap a note to go back to that
+  moment.
+- **Review.** Write a question after a lesson. It comes back after 1, 3, 7, 16,
+  35 and 90 days, and starts again when you forgot it.
+- **Offline.** Download one lesson or a whole course. Downloads continue where
+  they stopped.
+- Videos, PDFs and pictures open in the app. Other files open in Google Drive.
 
-Links shared with "Anyone with the link" work straight away. Your private files
-need the one-time setup below.
+The app contains no course material. It reads your folder from Google Drive.
 
-## Connect your Google account (once)
+## Install
+
+Open the newest run under **Actions** and download the file under *Artifacts*.
+
+**Android** (`aegis-android`): unzip it and open `app-release.apk`.
+
+**Mac** (`aegis-mac`): unzip until you see **Aegis**, and move it to
+Applications. The app is not signed with a paid Apple account, so macOS blocks
+it the first time. Open it once, then go to **System Settings → Privacy &
+Security** and press **Open Anyway**.
+
+## Add your course
+
+In Google Drive, open the menu of the folder, choose **Copy link**, and paste it
+in Aegis. A folder shared with "Anyone with the link" needs no account.
+
+Google limits how often a public file can be downloaded each day. If lessons
+stop loading, connect your account as described below or try again the next day.
+
+## Private folders (once)
 
 Google requires each app to have its own client ID. It is free.
 
@@ -25,8 +49,8 @@ Google requires each app to have its own client ID. It is free.
 4. Under **Audience**, press **Publish app**. If you leave it in testing, you
    must add yourself as a test user, and Google signs you out every 7 days.
 5. Under **Clients**, create a client of type **Desktop app** and download its
-   JSON file. Use this same client on Windows and on Android.
-6. In Aegis, open **Google Drive**, paste the whole content of the JSON file
+   JSON file. Use this same client on your Mac and on Android.
+6. In Aegis, open the menu on **Learn**, choose **Google account**, paste the whole content of the JSON file
    into the first field, save, and sign in.
 
 Google shows "Google hasn't verified this app", because the app is your own.
@@ -35,25 +59,32 @@ Choose **Advanced**, then **Go to Aegis**. Keep the Google Drive box ticked.
 Aegis asks for read-only access. The sign-in is kept in the secure storage of
 your device. Do not commit the JSON file to this repository.
 
-## Where downloads are
+## Your data
 
-- Windows: `Downloads\Aegis`
-- Android: in the app's own storage. Uninstalling the app deletes them.
+Progress, notes and questions stay on the device. **Copy backup** in the menu on
+*Learn* copies them as text, and **Restore a backup** adds them on another
+device. Uninstalling the app deletes them together with the downloads, so make a
+backup first.
 
-On Android, keep Aegis open while it downloads. If Android stops it in the
-background, press continue and it carries on from the same place.
+On Android, keep Aegis open while it downloads.
 
 ## Build
 
 ```
-flutter build windows --release
 flutter build apk --release
+flutter build macos --release
 ```
 
-Both are also built by GitHub Actions on every push: open the run under
-**Actions** and download `aegis-android` or `aegis-windows`.
+GitHub Actions builds both on every push.
 
-The APK is signed with a debug key, which differs between build machines.
-Android then refuses to install a new build over an old one until you uninstall
-the old one, which deletes its downloads. Add your own signing key in
-`android/app/build.gradle.kts` to avoid that.
+Without a permanent signing key, each APK gets a different one, and Android
+refuses to install it over the old version. To avoid that, create a key once and
+keep it safe:
+
+```
+keytool -genkeypair -keystore aegis.keystore -alias aegis -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then add two repository secrets under **Settings → Secrets and variables →
+Actions**: `AEGIS_KEYSTORE_BASE64` (the file as base64) and
+`AEGIS_KEYSTORE_PASSWORD`. Never commit the key itself.

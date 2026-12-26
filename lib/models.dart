@@ -8,6 +8,8 @@ const _videoExtensions = {
   '.m2ts', '.mpg', '.mpeg', '.3gp', '.ogv',
 };
 
+const _imageExtensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'};
+
 /// A file or folder in Google Drive.
 class DriveItem {
   const DriveItem({
@@ -16,7 +18,6 @@ class DriveItem {
     required this.mimeType,
     this.size,
     this.resourceKey,
-    this.thumbnail,
     this.viaAccount = true,
   });
 
@@ -27,7 +28,6 @@ class DriveItem {
 
   /// Extra key that some older "anyone with the link" files need.
   final String? resourceKey;
-  final String? thumbnail;
 
   /// True when the file is read with the signed-in account, false when it is
   /// a public link that needs no account.
@@ -38,6 +38,24 @@ class DriveItem {
   bool get isVideo =>
       mimeType.startsWith('video/') ||
       _videoExtensions.contains(p.extension(name).toLowerCase());
+
+  bool get isPdf =>
+      mimeType == 'application/pdf' ||
+      p.extension(name).toLowerCase() == '.pdf';
+
+  bool get isImage =>
+      mimeType.startsWith('image/') ||
+      _imageExtensions.contains(p.extension(name).toLowerCase());
+
+  /// Something to study, which counts towards progress. Everything else is
+  /// extra material.
+  bool get isLesson => isVideo || isPdf;
+
+  /// The page of this file on the Google Drive site.
+  Uri get webUrl => Uri.https('drive.google.com', '/open', {
+    'id': id,
+    'resourcekey': ?resourceKey,
+  });
 
   /// Builds an item from a Drive API v3 `files` resource. Shortcuts resolve to
   /// the thing they point at.
@@ -50,9 +68,17 @@ class DriveItem {
       size: int.tryParse('${json['size']}'),
       resourceKey:
           (target?['targetResourceKey'] ?? json['resourceKey']) as String?,
-      thumbnail: json['thumbnailLink'] as String?,
     );
   }
+
+  DriveItem renamed(String name) => DriveItem(
+    id: id,
+    name: name,
+    mimeType: mimeType,
+    size: size,
+    resourceKey: resourceKey,
+    viaAccount: viaAccount,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -85,7 +111,7 @@ String formatBytes(int? bytes) {
   return '${value.toStringAsFixed(unit < 2 ? 0 : 1)} ${units[unit]}';
 }
 
-/// Turns a Drive file name into one that is safe on Windows and Android.
+/// Turns a Drive file name into one that is safe on every system.
 String safeFileName(String name) {
   var safe = name
       .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
@@ -95,7 +121,7 @@ String safeFileName(String name) {
   if (RegExp(r'^(CON|PRN|AUX|NUL|COM\d|LPT\d)$').hasMatch(stem)) {
     safe = '_$safe';
   }
-  if (safe.isEmpty) safe = 'video';
+  if (safe.isEmpty) safe = 'file';
   // Android limits names to 255 bytes, and one character can take 4 of them.
   final ext = p.extension(safe);
   final base = p.basenameWithoutExtension(safe);

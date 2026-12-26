@@ -5,10 +5,11 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app.dart';
 import 'services/drive_api.dart';
 import 'services/google_auth.dart';
 import 'services/library.dart';
-import 'ui/home_screen.dart';
+import 'study/store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,54 +18,22 @@ Future<void> main() async {
   final auth = GoogleAuth();
   final api = DriveApi(auth);
   final support = await getApplicationSupportDirectory();
+  await support.create(recursive: true);
+  // The app's own storage, which needs no permission on either system.
+  final base = Platform.isAndroid
+      ? await getExternalStorageDirectory() ?? support
+      : support;
   final library = Library(
-    videoDir: await _videoDir(support),
+    videoDir: Directory(p.join(base.path, 'videos')),
     index: File(p.join(support.path, 'library.json')),
     source: api.source,
   );
-  await auth.load();
-  await library.load();
+  final store = StudyStore(File(p.join(support.path, 'study.json')));
+  await Future.wait([auth.load(), library.load(), store.load()]);
 
-  runApp(AegisApp(auth: auth, api: api, library: library));
-}
-
-/// `Downloads\Aegis` on Windows; the app's own storage on Android, which needs
-/// no permission.
-Future<Directory> _videoDir(Directory support) async {
-  final base = Platform.isAndroid
-      ? await getExternalStorageDirectory()
-      : await getDownloadsDirectory();
-  return Directory(
-    p.join((base ?? support).path, Platform.isAndroid ? 'videos' : 'Aegis'),
+  runApp(
+    AegisApp(
+      services: Services(auth: auth, api: api, library: library, store: store),
+    ),
   );
-}
-
-class AegisApp extends StatelessWidget {
-  const AegisApp({
-    super.key,
-    required this.auth,
-    required this.api,
-    required this.library,
-  });
-
-  final GoogleAuth auth;
-  final DriveApi api;
-  final Library library;
-
-  @override
-  Widget build(BuildContext context) {
-    ThemeData theme(Brightness brightness) => ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0E7C7B),
-        brightness: brightness,
-      ),
-    );
-    return MaterialApp(
-      title: 'Aegis',
-      debugShowCheckedModeBanner: false,
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
-      home: HomeScreen(auth: auth, api: api, library: library),
-    );
-  }
 }

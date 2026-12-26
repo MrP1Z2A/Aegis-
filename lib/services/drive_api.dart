@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models.dart';
 import 'drive_link.dart';
 import 'google_auth.dart';
+import 'public_folder.dart';
 
 class DriveException implements Exception {
   DriveException(this.message);
@@ -16,11 +17,14 @@ class DriveException implements Exception {
 /// Where the bytes of a file are, and the headers needed to read them.
 typedef MediaSource = ({Uri url, Map<String, String> headers});
 
-typedef DrivePage = ({List<DriveItem> items, String? next});
-
 const notSharedMessage =
     'Google did not hand over this file. Either it is not shared with '
     '"Anyone with the link", or it hit today\'s download limit.';
+
+const folderNotSharedMessage =
+    'Google did not show anything in this folder. Either it is empty, or it is '
+    'not shared with "Anyone with the link". For a private folder, connect '
+    'your Google account first.';
 
 class DriveApi {
   DriveApi(this._auth, {http.Client? client})
@@ -30,91 +34,88 @@ class DriveApi {
   final http.Client _client;
 
   static const _fields =
-      'id,name,mimeType,size,resourceKey,thumbnailLink,'
+      'id,name,mimeType,size,resourceKey,'
       'shortcutDetails(targetId,targetMimeType,targetResourceKey)';
 
-  static const _videoQuery =
-      "(mimeType contains 'video/' or mimeType = 'application/x-matroska' "
-      "or mimeType = 'application/octet-stream')";
-
-  static String _quote(String text) =>
-      "'${text.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'";
-
-  /// Folders and videos inside [folderId] (`root` is My Drive).
-  Future<DrivePage> folder(String folderId, {String? page}) => _list(
-    '${_quote(folderId)} in parents and $_browsable',
-    'folder,name_natural',
-    page,
-  );
-
-  Future<DrivePage> sharedWithMe({String? page}) =>
-      _list('sharedWithMe and $_browsable', 'folder,name_natural', page);
-
-  /// Every video the account can see, newest first.
-  Future<DrivePage> videos({String? page}) =>
-      _list(_videoQuery, 'modifiedTime desc', page);
-
-  Future<DrivePage> search(String text, {String? page}) =>
-      _list('name contains ${_quote(text)} and $_browsable', null, page);
-
-  static const _browsable =
-      "($_videoQuery or mimeType = '$folderMime' or mimeType = '$shortcutMime')";
-
-  Future<DrivePage> _list(String query, String? orderBy, String? page) async {
-    final json = await _get('/drive/v3/files', {
-      'q': '$query and trashed = false',
-      'fields': 'nextPageToken,files($_fields)',
-      'pageSize': '100',
-      'supportsAllDrives': 'true',
-      'includeItemsFromAllDrives': 'true',
-      'orderBy': ?orderBy,
-      'pageToken': ?page,
-    });
-    return (
-      items: [
+  /// Everything directly inside [folder]. Reads it with the account when
+  /// [DriveItem.viaAccount] is set, and as a public folder otherwise.
+  Future<List<DriveItem>> children(DriveItem folder) async {
+    if (!folder.viaAccount) return (await _publicFolder(folder)).items;
+    final items = <DriveItem>[];
+    String? page;
+    do {
+      final json = await _get(
+        '/drive/v3/files',
+        {
+          'q': "'${folder.id}' in parents and trashed = false",
+          'fields': 'nextPageToken,files($_fields)',
+          'pageSize': '1000',
+          'supportsAllDrives': 'true',
+          'includeItemsFromAllDrives': 'true',
+          'pageToken': ?page,
+        },
+        resourceKey: (folder.id, folder.resourceKey),
+      );
+      items.addAll([
         for (final file in json['files'] as List? ?? const [])
           DriveItem.fromApi(file as Map<String, dynamic>),
-      ].where((item) => item.isFolder || item.isVideo).toList(),
-      next: json['nextPageToken'] as String?,
-    );
+      ]);
+      page = json['nextPageToken'] as String?;
+    } while (page != null);
+    return items;
   }
 
-  /// Looks up what a share link points at. Uses the account when signed in and
+  /// The folder a share link points at. Uses the account when signed in and
   /// falls back to public access, which needs no account.
-  Future<DriveItem> resolve(DriveLink link) async {
+  Future<DriveItem> resolveFolder(DriveLink link) async {
     if (_auth.isSignedIn) {
       try {
-        final json = await _get(
-          '/drive/v3/files/${link.id}',
-          {'fields': _fields, 'supportsAllDrives': 'true'},
-          resourceKey: (link.id, link.resourceKey),
+        final item = DriveItem.fromApi(
+          await _get(
+            '/drive/v3/files/${link.id}',
+            {'fields': _fields, 'supportsAllDrives': 'true'},
+            resourceKey: (link.id, link.resourceKey),
+          ),
         );
-        return DriveItem.fromApi(json);
-      } catch (_) {
-        if (link.isFolder) rethrow;
+        if (!item.isFolder) throw DriveException(_needFolder);
+        return item;
+      } on DriveException catch (e) {
+        if (e.message == _needFolder) rethrow;
+        // Not visible to this account, but it can still be public.
       }
     }
-    if (link.isFolder) {
-      throw DriveException('Sign in to Google Drive to open folder links.');
-    }
-
-    final request = http.Request('GET', _publicUrl(link.id, link.resourceKey))
-      ..headers['Range'] = 'bytes=0-0';
-    final response = await _client
-        .send(request)
-        .timeout(const Duration(seconds: 30));
-    // Only the headers matter; drop the body.
-    await response.stream.listen(null).cancel();
-    checkMediaResponse(response);
-    final type = response.headers['content-type'] ?? '';
-    return DriveItem(
+    if (!link.isFolder) throw DriveException(_needFolder);
+    final folder = DriveItem(
       id: link.id,
-      name: _fileName(response.headers['content-disposition']) ?? 'video.mp4',
-      mimeType: type.split(';').first,
-      size: totalSize(response),
+      name: 'Course',
+      mimeType: folderMime,
       resourceKey: link.resourceKey,
       viaAccount: false,
     );
+    final page = await _publicFolder(folder);
+    if (page.items.isEmpty) throw DriveException(folderNotSharedMessage);
+    return folder.renamed(page.title ?? folder.name);
+  }
+
+  static const _needFolder =
+      'That link opens a single file. Paste the link of the course folder.';
+
+  Future<PublicFolder> _publicFolder(DriveItem folder) async {
+    final response = await _client
+        .get(
+          Uri.https('drive.google.com', '/embeddedfolderview', {
+            'id': folder.id,
+            'resourcekey': ?folder.resourceKey,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode == 429 || response.statusCode >= 500) {
+      throw http.ClientException('Server busy (${response.statusCode})');
+    }
+    if (response.statusCode != 200) {
+      throw DriveException(folderNotSharedMessage);
+    }
+    return parsePublicFolder(utf8.decode(response.bodyBytes));
   }
 
   Future<MediaSource> source(DriveItem item, {Duration? validFor}) async {
@@ -205,25 +206,4 @@ int? totalSize(http.BaseResponse response) {
   final range = response.headers['content-range'];
   if (range != null) return int.tryParse(range.split('/').last);
   return response.statusCode == 200 ? response.contentLength : null;
-}
-
-String? _fileName(String? disposition) {
-  if (disposition == null) return null;
-  final encoded = RegExp(
-    r"filename\*=UTF-8''([^;]+)",
-    caseSensitive: false,
-  ).firstMatch(disposition);
-  if (encoded != null) {
-    try {
-      return Uri.decodeComponent(encoded.group(1)!);
-    } catch (_) {}
-  }
-  final raw = RegExp('filename="([^"]*)"').firstMatch(disposition)?.group(1);
-  if (raw == null) return null;
-  // Header bytes arrive as Latin-1 even when Google sent UTF-8.
-  try {
-    return utf8.decode(latin1.encode(raw));
-  } catch (_) {
-    return raw;
-  }
 }

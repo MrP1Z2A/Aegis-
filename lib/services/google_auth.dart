@@ -24,7 +24,10 @@ class GoogleAuth extends ChangeNotifier {
   static const _builtInSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
   static final _tokenUrl = Uri.https('oauth2.googleapis.com', '/token');
 
-  final _storage = const FlutterSecureStorage();
+  final _storage = const FlutterSecureStorage(
+    // The other keychain needs a paid Apple developer signature.
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
 
   String _clientId = _builtInId;
   String _clientSecret = _builtInSecret;
