@@ -101,7 +101,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final busy = widget.auth.isSigningIn;
     return [
       Text(
-        'Sign in to open private folders',
+        'Sign in with your Google account',
         style: Theme.of(context).textTheme.titleLarge,
       ),
       const SizedBox(height: 8),
@@ -128,13 +128,15 @@ class _SignInScreenState extends State<SignInScreen> {
 
   List<Widget> _setup(BuildContext context) => [
     Text(
-      'Connect Google Drive for private folders',
+      'Connect your Google account',
       style: Theme.of(context).textTheme.titleLarge,
     ),
     const SizedBox(height: 8),
     const Text(
-      'Folders shared with "Anyone with the link" work without this. For '
-      'private ones, Google asks every app for its own client ID. Create a '
+      'Shared folders open without this, but Google pauses lessons that are '
+      'opened too often through a shared link. With your own account that '
+      'happens far less, and private folders open too. Google asks every app '
+      'for its own client ID. Create a '
       'free one of type "Desktop app" once, and use it on your PC and your '
       'Android device. The README has the steps.',
     ),

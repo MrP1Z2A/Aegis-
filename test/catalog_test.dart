@@ -188,7 +188,10 @@ void main() {
         'All',
         folders: [
           folder('1. Charts Level 1 & 2', folders: [level(2), level(1)]),
-          folder('2. Basics', files: ['cd2.mp3', 'cd1.mp3', 'CD01 - Start.pdf']),
+          folder(
+            '2. Basics',
+            files: ['cd2.mp3', 'cd1.mp3', 'CD01 - Start.pdf'],
+          ),
         ],
       ),
     );

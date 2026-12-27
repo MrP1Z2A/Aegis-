@@ -19,7 +19,12 @@ typedef MediaSource = ({Uri url, Map<String, String> headers});
 
 const notSharedMessage =
     'Google did not hand over this file. Either it is not shared with '
-    '"Anyone with the link", or it hit today\'s download limit.';
+    '"Anyone with the link", or it hit today\'s download limit. Connect your '
+    'Google account in the menu on Learn, or try again tomorrow.';
+
+const quotaMessage =
+    'This lesson was opened too often through its shared link, so Google has '
+    'paused the link. That can last up to 24 hours.';
 
 const folderNotSharedMessage =
     'Google did not show anything in this folder. Either it is empty, or it is '
@@ -118,8 +123,29 @@ class DriveApi {
     return parsePublicFolder(utf8.decode(response.bodyBytes));
   }
 
+  /// Asks Google why a public file does not play. Null when it hands it over.
+  Future<String?> whyRefused(MediaSource source) async {
+    final response = await _client
+        .send(http.Request('GET', source.url)..headers.addAll(source.headers))
+        .timeout(const Duration(seconds: 30));
+    final type = response.headers['content-type'] ?? '';
+    if (response.statusCode < 300 && !type.startsWith('text/html')) {
+      // Stop here instead of downloading the whole file.
+      await response.stream.listen(null).cancel();
+      return null;
+    }
+    final body = await response.stream.bytesToString().timeout(
+      const Duration(seconds: 30),
+    );
+    if (body.contains('Quota exceeded')) return quotaMessage;
+    return type.startsWith('text/html')
+        ? notSharedMessage
+        : errorMessage(response.statusCode, body);
+  }
+
+  /// Uses your account whenever there is one: shared links have a daily limit.
   Future<MediaSource> source(DriveItem item, {Duration? validFor}) async {
-    if (!item.viaAccount) {
+    if (!item.viaAccount && !_auth.isSignedIn) {
       return (
         url: _publicUrl(item.id, item.resourceKey),
         headers: const <String, String>{},

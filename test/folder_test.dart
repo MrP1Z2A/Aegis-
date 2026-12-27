@@ -89,4 +89,20 @@ void main() {
       expect(most, 4);
     },
   );
+
+  test('says why a shared video does not play', () async {
+    final source = (url: Uri.https('example.com'), headers: <String, String>{});
+    Future<String?> ask(String body, String type) => DriveApi(
+      GoogleAuth(),
+      client: MockClient(
+        (_) async => http.Response(body, 200, headers: {'content-type': type}),
+      ),
+    ).whyRefused(source);
+    expect(
+      await ask('<title>Google Drive - Quota exceeded</title>', 'text/html'),
+      quotaMessage,
+    );
+    expect(await ask('<title>Sign in</title>', 'text/html'), notSharedMessage);
+    expect(await ask('data', 'video/mp4'), isNull);
+  });
 }

@@ -37,10 +37,11 @@ show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 In Google Drive, open the menu of the folder, choose **Copy link**, and paste it
 in Aegis. A folder shared with "Anyone with the link" needs no account.
 
-Google limits how often a public file can be downloaded each day. If lessons
-stop loading, connect your account as described below or try again the next day.
+Google limits how often a file can be opened through a shared link. Lessons then
+say that Google has paused the link. Open them in Google Drive, connect your
+account as described below, or try again the next day.
 
-## Private folders (once)
+## Connect your Google account (once)
 
 Google requires each app to have its own client ID. It is free.
 

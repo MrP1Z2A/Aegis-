@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
 import '../models.dart';
+import '../services/drive_api.dart';
 import '../services/library.dart';
 import 'common.dart';
+import 'sign_in_screen.dart';
 
 /// Lets the rest of the lesson screen talk to the video. Everything is null
 /// while there is no video.
@@ -47,6 +50,7 @@ class _VideoViewState extends State<VideoView> {
   final _subscriptions = <StreamSubscription<void>>[];
   Timer? _saver;
   String? _error;
+  MediaSource? _source;
   late Duration _position = widget.at ?? _library.positionOf(widget.item.id);
   Library get _library => widget.services.library;
   Duration _reopenedAt = Duration.zero;
@@ -76,6 +80,7 @@ class _VideoViewState extends State<VideoView> {
         // playing matters.
         if (_player.state.duration == Duration.zero && mounted) {
           setState(() => _error = 'This lesson could not be opened.\n$message');
+          _explain();
         }
       }),
     ]);
@@ -99,6 +104,7 @@ class _VideoViewState extends State<VideoView> {
           widget.item,
           validFor: const Duration(minutes: 55),
         );
+        _source = source;
         media = Media(
           '${source.url}',
           httpHeaders: source.headers,
@@ -111,6 +117,32 @@ class _VideoViewState extends State<VideoView> {
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     }
+  }
+
+  /// The player only sees that something is not a video. Google's answer says
+  /// why.
+  Future<void> _explain() async {
+    final source = _source;
+    if (_local || source == null) return;
+    _source = null;
+    try {
+      final reason = await widget.services.api.whyRefused(source);
+      if (reason != null && mounted && _error != null) {
+        setState(() => _error = reason);
+      }
+    } catch (e) {
+      if (mounted && _error != null) setState(() => _error = friendlyError(e));
+    }
+  }
+
+  Future<void> _signIn() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SignInScreen(auth: widget.services.auth),
+      ),
+    );
+    if (mounted && widget.services.auth.isSignedIn) _open();
   }
 
   void _onCompleted() {
@@ -249,7 +281,7 @@ class _VideoViewState extends State<VideoView> {
             ],
           )
         : Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -260,9 +292,29 @@ class _VideoViewState extends State<VideoView> {
                     style: const TextStyle(color: Colors.white),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _open,
-                    child: const Text('Try again'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (!_local)
+                        FilledButton(
+                          onPressed: () => launchUrl(
+                            widget.item.webUrl,
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: const Text('Open in Google Drive'),
+                        ),
+                      if (!_local && !widget.services.auth.isSignedIn)
+                        FilledButton.tonal(
+                          onPressed: _signIn,
+                          child: const Text('Connect Google account'),
+                        ),
+                      FilledButton.tonal(
+                        onPressed: _open,
+                        child: const Text('Try again'),
+                      ),
+                    ],
                   ),
                 ],
               ),
