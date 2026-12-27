@@ -131,7 +131,12 @@ class _LessonScreenState extends State<LessonScreen> {
               at: widget.at,
               onEnded: () => _store.setDone(item.id, true),
             )
-          : DocumentView(key: _viewKey, library: _services.library, item: item);
+          : DocumentView(
+              key: _viewKey,
+              library: _services.library,
+              item: item,
+              signedIn: _services.auth.isSignedIn,
+            );
       return Scaffold(
         appBar: AppBar(
           title: Text(cleanName(item.name)),

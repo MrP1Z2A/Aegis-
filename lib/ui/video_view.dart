@@ -10,6 +10,7 @@ import '../models.dart';
 import '../services/drive_api.dart';
 import '../services/library.dart';
 import 'common.dart';
+import 'google_player.dart';
 import 'sign_in_screen.dart';
 
 /// Lets the rest of the lesson screen talk to the video. Everything is null
@@ -54,6 +55,11 @@ class _VideoViewState extends State<VideoView> {
   late Duration _position = widget.at ?? _library.positionOf(widget.item.id);
   Library get _library => widget.services.library;
   Duration _reopenedAt = Duration.zero;
+
+  /// Set while Google's web player shows the lesson.
+  GooglePlayerControls? _web;
+  Duration _webLength = Duration.zero;
+  bool _webEnded = false;
   bool _local = false;
 
   @override
@@ -62,7 +68,7 @@ class _VideoViewState extends State<VideoView> {
     widget.handle
       ..position = (() => _position)
       ..seek = _seek
-      ..pause = _player.pause
+      ..pause = _pause
       ..options = _pickOptions;
     _subscriptions.addAll([
       _player.stream.position.listen((p) {
@@ -85,16 +91,30 @@ class _VideoViewState extends State<VideoView> {
       }),
     ]);
     _saver = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_player.state.playing) _savePosition();
+      if (_player.state.playing || _web != null) _savePosition();
     });
     _open();
   }
 
   Future<void> _open() async {
-    if (mounted) setState(() => _error = null);
+    if (mounted) {
+      setState(() {
+        _error = null;
+        _web = null;
+      });
+    }
     try {
       final download = _library.find(widget.item.id);
       _local = download?.status == DownloadStatus.done;
+      // Without an account, Google's own player is the reliable way to stream:
+      // it does not count as a download.
+      if (!_local &&
+          !widget.item.viaAccount &&
+          !widget.services.auth.isSignedIn &&
+          await GooglePlayer.available) {
+        if (mounted) setState(() => _web = GooglePlayerControls());
+        return;
+      }
       final Media media;
       if (_local) {
         media = Media(_library.fileOf(download!).path, start: _position);
@@ -162,13 +182,29 @@ class _VideoViewState extends State<VideoView> {
     if (length > Duration.zero && !early) widget.onEnded();
   }
 
+  void _onWebPosition(Duration position, Duration length) {
+    _position = position;
+    _webLength = length;
+    if (!_webEnded && length - position < const Duration(seconds: 3)) {
+      _webEnded = true;
+      _savePosition();
+      widget.onEnded();
+    }
+  }
+
+  void _pause() => _web == null ? _player.pause() : _web!.pause();
+
   void _seek(Duration to) {
+    if (_web case final web?) return web.seek(to);
     _player.seek(to);
     _player.play();
   }
 
-  void _savePosition() =>
-      _library.savePosition(widget.item.id, _position, _player.state.duration);
+  void _savePosition() => _library.savePosition(
+    widget.item.id,
+    _position,
+    _web == null ? _player.state.duration : _webLength,
+  );
 
   @override
   void dispose() {
@@ -187,6 +223,17 @@ class _VideoViewState extends State<VideoView> {
   }
 
   Future<void> _pickOptions(BuildContext context) async {
+    if (_web != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Speed and subtitles are in the player itself. Download the lesson '
+            'for more options.',
+          ),
+        ),
+      );
+      return;
+    }
     final tracks = _player.state.tracks;
     String label(String id, String? title, String? language) => switch (id) {
       'auto' => 'Automatic',
@@ -271,7 +318,14 @@ class _VideoViewState extends State<VideoView> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Colors.black,
-    child: _error == null
+    child: _web != null
+        ? GooglePlayer(
+            item: widget.item,
+            start: _position,
+            controls: _web,
+            onPosition: _onWebPosition,
+          )
+        : _error == null
         ? Stack(
             fit: StackFit.expand,
             children: [

@@ -54,6 +54,14 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
+      - name: Check the web player
+        run: |
+          flutter build windows --release -t tool/player_check.dart
+          $env:PLAYER_CHECK = "$env:RUNNER_TEMP\player.txt"
+          $app = Start-Process build\windows\x64\runner\Release\aegis.exe -PassThru
+          if (-not $app.WaitForExit(90000)) { Stop-Process $app; throw 'The check did not end' }
+          $outcome = if (Test-Path $env:PLAYER_CHECK) { Get-Content $env:PLAYER_CHECK } else { "crash $($app.ExitCode)" }
+          if ($outcome -ne 'ok') { throw "Web player: $outcome" }
       - run: flutter build windows --release
       - name: Add the Visual C++ files that some PCs lack
         run: |

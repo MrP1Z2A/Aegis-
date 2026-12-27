@@ -37,9 +37,14 @@ show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 In Google Drive, open the menu of the folder, choose **Copy link**, and paste it
 in Aegis. A folder shared with "Anyone with the link" needs no account.
 
-Google limits how often a file can be opened through a shared link. Lessons then
-say that Google has paused the link. Open them in Google Drive, connect your
-account as described below, or try again the next day.
+Shared lessons play in Google's own web player inside Aegis, which needs no
+account. Downloads through a shared link are limited by Google: when it pauses
+them, watch online, try again the next day, or connect your account as described
+below.
+
+On Windows the web player needs Microsoft's WebView2, which Windows 11 has. On
+Windows 10 it may have to be
+[installed](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ## Connect your Google account (once)
 
