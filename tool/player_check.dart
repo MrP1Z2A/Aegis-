@@ -23,6 +23,8 @@ Future<void> main() async {
 
   if (!await GooglePlayer.available) finish('no web view');
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  // By default it forbids showing its pages in frames.
+  server.defaultResponseHeaders.clear();
   server.listen((request) async {
     final response = request.response;
     seen.add('${request.uri}');
