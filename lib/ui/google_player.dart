@@ -169,7 +169,7 @@ class _GooglePlayerState extends State<GooglePlayer> {
     NavigationAction action,
   ) async {
     final url = action.request.url;
-    if (!action.isForMainFrame || url == null || url == _page) {
+    if (!action.isForMainFrame || url == null || '$url' == '$_page') {
       return NavigationActionPolicy.ALLOW;
     }
     if (url.host == 'google.com' || url.host.endsWith('.google.com')) {

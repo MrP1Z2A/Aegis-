@@ -12,8 +12,12 @@ import 'package:flutter/material.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final log = File(Platform.environment['PLAYER_CHECK']!);
+  final seen = <String>{};
   void finish(String outcome) {
-    log.writeAsStringSync(outcome, flush: true);
+    log.writeAsStringSync(
+      outcome == 'ok' ? outcome : '$outcome; seen: ${seen.join(', ')}',
+      flush: true,
+    );
     exit(0);
   }
 
@@ -21,6 +25,7 @@ Future<void> main() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((request) async {
     final response = request.response;
+    seen.add('${request.uri}');
     switch (request.uri.path) {
       case '/sound':
         final sound = _silence(seconds: 60);
@@ -41,12 +46,14 @@ Future<void> main() async {
         response.add(sound.sublist(from, to + 1));
       case '/frame':
         response.headers.contentType = ContentType.html;
-        response.write('<audio src="/sound" muted autoplay controls></audio>');
+        response.write(
+          '<video src="/sound" muted autoplay></video>${_tell('frame')}',
+        );
       default:
         response.headers.contentType = ContentType.html;
         response.write(
           '<iframe src="http://localhost:${server.port}/frame" '
-          'allow="autoplay"></iframe>',
+          'allow="autoplay"></iframe>${_tell('page')}',
         );
     }
     await response.close();
@@ -60,6 +67,7 @@ Future<void> main() async {
         start: const Duration(seconds: 30),
         controls: GooglePlayerControls(),
         onPosition: (position, length) {
+          seen.add('at ${position.inSeconds} of ${length.inSeconds}');
           if (position.inSeconds >= 30 && length.inSeconds == 60) finish('ok');
         },
       ),
@@ -68,6 +76,19 @@ Future<void> main() async {
   await Future<void>.delayed(const Duration(seconds: 40));
   finish('the player did not report its position');
 }
+
+/// Makes a page tell the server what it sees, so a failure explains itself.
+String _tell(String name) =>
+    '''
+<script>
+setInterval(() => {
+  const a = document.querySelector('video');
+  const app = window.flutter_inappwebview;
+  fetch('/told?' + ['$name', 'script', !!window.aegisReady, 'app',
+    !!(app && app.callHandler), 'sound', a ? Math.floor(a.currentTime / 10) : '-',
+    a ? a.paused : '-', a && a.error ? a.error.code : '-'].join('_'));
+}, 3000);
+</script>''';
 
 Uint8List _silence({required int seconds}) {
   const rate = 8000;
