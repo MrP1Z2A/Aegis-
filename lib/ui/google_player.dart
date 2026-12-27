@@ -46,6 +46,12 @@ class GooglePlayer extends StatefulWidget {
       _environment = await WebViewEnvironment.create(
         settings: WebViewEnvironmentSettings(
           userDataFolder: p.join(support.path, 'web'),
+          // On Windows, scripts reach only frames in the page's own process,
+          // and Google's video is in a frame from another of its sites. The
+          // view stays on Google's pages; see [_GooglePlayerState._navigate].
+          additionalBrowserArguments:
+              '--disable-site-isolation-trials '
+              '--disable-features=IsolateOrigins,site-per-process',
         ),
       );
       return true;
@@ -135,6 +141,9 @@ const googlePlayerScript = r'''
 ''';
 
 class _GooglePlayerState extends State<GooglePlayer> {
+  late final _page = WebUri.uri(
+    widget.page ?? GooglePlayer.pageOf(widget.item),
+  );
   bool _started = false;
 
   void _report(List<dynamic> args) {
@@ -154,6 +163,27 @@ class _GooglePlayerState extends State<GooglePlayer> {
     widget.onPosition?.call(position, length);
   }
 
+  /// Links that lead away from Google open in the browser instead.
+  Future<NavigationActionPolicy> _navigate(
+    InAppWebViewController web,
+    NavigationAction action,
+  ) async {
+    final url = action.request.url;
+    if (!action.isForMainFrame || url == null || url == _page) {
+      return NavigationActionPolicy.ALLOW;
+    }
+    if (url.host == 'google.com' || url.host.endsWith('.google.com')) {
+      return NavigationActionPolicy.ALLOW;
+    }
+    await _openOutside(url);
+    return NavigationActionPolicy.CANCEL;
+  }
+
+  Future<void> _openOutside(Uri? url) => launchUrl(
+    url != null && url.isScheme('https') ? url : widget.item.webUrl,
+    mode: LaunchMode.externalApplication,
+  );
+
   @override
   void dispose() {
     widget.controls?._web = null;
@@ -163,9 +193,7 @@ class _GooglePlayerState extends State<GooglePlayer> {
   @override
   Widget build(BuildContext context) => InAppWebView(
     webViewEnvironment: GooglePlayer._environment,
-    initialUrlRequest: URLRequest(
-      url: WebUri.uri(widget.page ?? GooglePlayer.pageOf(widget.item)),
-    ),
+    initialUrlRequest: URLRequest(url: _page),
     initialUserScripts: UnmodifiableListView([
       UserScript(
         source: googlePlayerScript,
@@ -174,6 +202,7 @@ class _GooglePlayerState extends State<GooglePlayer> {
       ),
     ]),
     initialSettings: InAppWebViewSettings(
+      useShouldOverrideUrlLoading: true,
       supportMultipleWindows: true,
       javaScriptCanOpenWindowsAutomatically: true,
       iframeAllow: 'autoplay; fullscreen',
@@ -193,9 +222,10 @@ class _GooglePlayerState extends State<GooglePlayer> {
         },
       );
     },
-    // Google's "open in a new window" button.
-    onCreateWindow: (_, _) async {
-      await launchUrl(widget.item.webUrl, mode: LaunchMode.externalApplication);
+    shouldOverrideUrlLoading: _navigate,
+    // Google's "open in a new window" button, and links in documents.
+    onCreateWindow: (_, action) async {
+      await _openOutside(action.request.url);
       return false;
     },
   );
